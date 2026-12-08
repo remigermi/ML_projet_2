@@ -2,7 +2,9 @@
 import numpy as np
 import librosa
 from pathlib import Path
-
+import os
+import numpy as np, pandas as pd, soundfile  as sf
+import json
 
 # ============================================================
 # 1. AUDIO PREPROCESSING
@@ -102,7 +104,7 @@ def prepare_audio(
         mono=mono,
         normalize=normalize
     )
-
+    
     windows, timestamps = create_windows(
         y,
         sr,
@@ -186,3 +188,123 @@ def prepare_audio_folder(
             print(f"Error with {file_path.name}: {e}")
 
     return prepared_data
+
+
+
+
+
+# from config import FPS_TC
+
+def tc(s):
+    h, m, sec, f = map(int, s.split(":"))
+    return h * 3600 + m * 60 + sec + f / 25
+
+def family(name):
+    n = name.lower()
+    for key, fam in [("guitar", "guitar"), ("flûte", "flute"), ("piano", "piano"),
+                     ("batter", "drums"), ("bass", "bass"), ("voix", "vocals"), ("chant", "vocals")]:
+        if key in n:
+            return fam
+    return n
+
+
+
+
+
+
+
+def create_data_split(
+    df,
+    output_path="data/split.json",
+    test_size=0.15,
+    val_size=0.15,
+    random_state=0
+):
+    """
+    Sépare les morceaux en train, validation et test.
+
+    La séparation se fait au niveau des recording_key :
+    toutes les fenêtres d'un même morceau restent dans le même ensemble.
+    """
+
+    keys = df["track"].dropna().unique().copy()
+
+    rng = np.random.default_rng(random_state)
+    rng.shuffle(keys)
+
+    n = len(keys)
+    n_test = max(1, round(test_size * n))
+    n_val = max(1, round(val_size * n))
+
+    if n_test + n_val >= n:
+        raise ValueError("Pas assez de morceaux pour créer les trois ensembles.")
+
+    split = {
+        "test": keys[:n_test].tolist(),
+        "val": keys[n_test:n_test + n_val].tolist(),
+        "train": keys[n_test + n_val:].tolist()
+    }
+
+    with open(output_path, "w", encoding="utf-8") as f:
+        json.dump(split, f, indent=2, ensure_ascii=False)
+
+    return split
+
+
+
+# data/dataset.py
+
+def prepare_classical_data(
+    df,
+    split,
+    feature_columns,
+    label_column="label"
+):
+    """
+    Construit les matrices X et y pour les modèles classiques.
+    """
+
+    train_df = df[
+        df["track"].isin(split["train"])
+    ].copy()
+
+    val_df = df[
+        df["track"].isin(split["val"])
+    ].copy()
+
+    test_df = df[
+        df["track"].isin(split["test"])
+    ].copy()
+
+    metadata_columns = [
+        "track",
+        "start_time",
+        "end_time"
+    ]
+
+    train_df = train_df.sort_values(
+        ["track", "start_time"]
+    )
+
+    val_df = val_df.sort_values(
+        ["track", "start_time"]
+    )
+
+    test_df = test_df.sort_values(
+        ["track", "start_time"]
+    )
+
+    return {
+        "X_train": train_df[feature_columns].to_numpy(),
+        "y_train": train_df[label_column].to_numpy(),
+
+        "X_val": val_df[feature_columns].to_numpy(),
+        "y_val": val_df[label_column].to_numpy(),
+
+        "X_test": test_df[feature_columns].to_numpy(),
+        "y_test": test_df[label_column].to_numpy(),
+
+        "meta_train": train_df[metadata_columns].reset_index(drop=True),
+        "meta_val": val_df[metadata_columns].reset_index(drop=True),
+        "meta_test": test_df[metadata_columns].reset_index(drop=True)
+    }

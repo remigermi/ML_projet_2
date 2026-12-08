@@ -1,3 +1,23 @@
-#dataset 
-/data
-features/mert_features.csv
+#dataset
+# Environnement Python
+.venv/
+__pycache__/
+
+# Données audio
+audio/
+*.wav
+*.mp3
+*.mp4
+
+# Embeddings et données générées
+data/features*.csv
+data/mert*.csv
+
+# Modèles entraînés
+# Modèles entraînés et résultats
+results/
+*.joblib
+*.pkl
+
+
+# Résultats

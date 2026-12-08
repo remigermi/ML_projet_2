@@ -42,10 +42,15 @@ FEATURE_GROUPS = {
         "structure_"
     ],
 
-    "mert": [
-        "mert_"
-    ]
 }
+# Ajouter ici les indices des couches extraites
+MERT_LAYERS = [0, 1, 2, 3,4,5,6,7,8,9,10,11,12]
+
+for layer in MERT_LAYERS:
+
+    FEATURE_GROUPS[f"mert_L{layer}"] = [
+        f"mert_L{layer}_"
+    ]
 
 
 # --------------------------------------------------
@@ -76,7 +81,7 @@ EXPERIMENTS = {
         "chroma"
     ],
 
-    "E5_rhythm": [
+    "E5_all_classical": [
         "basic",
         "spectral",
         "timbre",
@@ -84,15 +89,9 @@ EXPERIMENTS = {
         "rhythm"
     ],
 
-    "E6_all_classical": [
-        "basic",
-        "spectral",
-        "timbre",
-        "chroma",
-        "rhythm"
-    ],
 
-    "E7_mert": [
+
+    "E6_mert": [
         "mert"
     ],
 
@@ -103,8 +102,48 @@ EXPERIMENTS = {
         "chroma",
         "rhythm",
         "mert"
-    ]
+    ],
+
+    # MERT only: one experiment per layer
+    **{
+        f"E_MERT_L{layer}": [f"mert_L{layer}"]
+        for layer in MERT_LAYERS
+    },
+
+    # Classical + one MERT layer
+    **{
+        f"E_COMBINED_L{layer}": [
+            "basic",
+            "spectral",
+            "timbre",
+            "chroma",
+            "rhythm",
+            f"mert_L{layer}"
+        ]
+        for layer in MERT_LAYERS
+    }
+    
 }
+
+# Expériences avec plusieurs couches MERT
+EXPERIMENTS["E_MERT_MULTI"] = [
+    "mert_L4",
+    "mert_L8",
+    "mert_L12"
+]
+
+EXPERIMENTS["E_COMBINED_MULTI"] = [
+    "basic",
+    "spectral",
+    "timbre",
+    "chroma",
+    "rhythm",
+    "mert_L4",
+    "mert_L8",
+    "mert_L12"
+]
+
+
 
 
 # --------------------------------------------------
@@ -115,7 +154,8 @@ METADATA_COLUMNS = [
     "track",
     "window_id",
     "start_time",
-    "end_time"
+    "end_time",
+    "label"
 ]
 
 
