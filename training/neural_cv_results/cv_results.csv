@@ -1,0 +1,3 @@
+model,mean_fold_average_precision,std_fold_average_precision,pooled_oof_average_precision
+mlp,0.6346379113609595,0.09045046672761549,0.6213715415362927
+temporal_cnn,0.6331615944253409,0.10445769785652656,0.6125683025034636

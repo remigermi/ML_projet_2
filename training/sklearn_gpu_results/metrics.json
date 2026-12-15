@@ -1,0 +1,28 @@
+{
+  "selected_feature_set": "mert",
+  "selected_model": "logistic",
+  "selected_parameter": 100.0,
+  "validation_average_precision": 0.7372512890422696,
+  "validation_f1": 0.7152380952380952,
+  "threshold": 0.3686593770980835,
+  "test_average_precision": 0.6203517078564993,
+  "test_f1": 0.6156921539230384,
+  "test_precision": 0.5292096219931272,
+  "test_recall": 0.7359617682198327,
+  "test_confusion_matrix": [
+    [
+      1200,
+      548
+    ],
+    [
+      221,
+      616
+    ]
+  ],
+  "test_prevalence": 0.32379110251450677,
+  "n_test_windows": 2585,
+  "n_features": 1536,
+  "sklearn_version": "1.10.0",
+  "torch_version": "2.14.1+cu130",
+  "training_device": "cuda"
+}

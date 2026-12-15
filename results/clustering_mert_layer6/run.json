@@ -1,0 +1,18 @@
+{
+  "source": "parts",
+  "layer": 6,
+  "folds": 5,
+  "pca_components": 64,
+  "threads": 4,
+  "development_tracks": 85,
+  "development_windows": 14848,
+  "solo_windows": 5699,
+  "instrument_windows": 5652,
+  "instrument_class_counts": {
+    "autre": 1876,
+    "guitare": 1380,
+    "saxophone": 1203,
+    "piano": 1193
+  },
+  "test_tracks_used": 0
+}

@@ -1,10 +1,16 @@
 #dataset
+/JSIR/
 # Environnement Python
 .venv/
+.venv-linux/
+.cache/
+.tmp/
 __pycache__/
 
 # Données audio
 audio/
+/data/video/
+/data/audio_pcm/
 *.wav
 *.mp3
 *.mp4
@@ -12,6 +18,10 @@ audio/
 # Embeddings et données générées
 data/features*.csv
 data/mert*.csv
+/data/mert_parts/
+/data/mert_layer_parts/
+/data/data/mert_parts/
+/data/all_features.csv
 
 # Modèles entraînés
 # Modèles entraînés et résultats
