@@ -2,7 +2,7 @@
 
 Figures PNG et SVG générées depuis les résultats du projet. Les comparaisons entre expériences utilisant des jeux de données différents ne permettent pas d'attribuer un écart au seul modèle.
 
-[Mode d'emploi et actualisation](HOWTO.md)
+[Synthèse des expériences et résultats](SYNTHESE_EXPERIENCES.md) · [Mode d'emploi et actualisation](HOWTO.md)
 
 Pour actualiser : `.\.venv\Scripts\python.exe -m report.generate_plots`. Pour surveiller les nouvelles expériences : ajouter `--watch`.
 
@@ -43,6 +43,8 @@ Expérience en cours : résultats de sélection disponibles, évaluation finale 
 
 ## results/local_cv
 
+**Historique : ces résultats utilisent les anciennes étiquettes.**
+
 - [Chronologie erreurs](figures/results__local_cv/chronologie_erreurs.png) · [SVG](figures/results__local_cv/chronologie_erreurs.svg)
 - [Classement modeles](figures/results__local_cv/classement_modeles.png) · [SVG](figures/results__local_cv/classement_modeles.svg)
 - [Effet lissage](figures/results__local_cv/effet_lissage.png) · [SVG](figures/results__local_cv/effet_lissage.svg)
@@ -52,6 +54,8 @@ Expérience en cours : résultats de sélection disponibles, évaluation finale 
 - [Erreurs par morceau, noms complets](figures/results__local_cv/erreurs_par_morceau.csv)
 
 ## results/local_mert_smoothed
+
+**Historique : ces résultats utilisent les anciennes étiquettes.**
 
 - [Chronologie erreurs](figures/results__local_mert_smoothed/chronologie_erreurs.png) · [SVG](figures/results__local_mert_smoothed/chronologie_erreurs.svg)
 - [Classement modeles](figures/results__local_mert_smoothed/classement_modeles.png) · [SVG](figures/results__local_mert_smoothed/classement_modeles.svg)
@@ -101,8 +105,7 @@ Expérience en cours : résultats de sélection disponibles, évaluation finale 
 
 ## training/jsir_transfer_ablation
 
-Expérience en cours : résultats de sélection disponibles, évaluation finale absente.
-
+- [Impact jsir sur mjf](figures/training__jsir_transfer_ablation/impact_jsir_sur_mjf.png) · [SVG](figures/training__jsir_transfer_ablation/impact_jsir_sur_mjf.svg)
 
 ## training/mjf_bigru_all_layers_cv_results
 

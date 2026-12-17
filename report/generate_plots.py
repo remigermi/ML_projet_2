@@ -31,7 +31,7 @@ INPUT_NAMES = {
     "cv_results.csv", "layer_cv_results.csv", "cv_fold_results.csv", "layer_fold_results.csv",
     "validation_results.csv", "oof_predictions.csv", "test_predictions.csv", "metrics.json",
     "smoothing_cv.csv", "smoothing_validation.csv", "summary.csv", "fold_metrics.csv",
-    "oof_solo.csv", "oof_instrument.csv", "solo_cluster_profiles.csv",
+    "oof_solo.csv", "oof_instrument.csv", "fold_results.csv", "test_summary.csv", "solo_cluster_profiles.csv",
     "instrument_cluster_profiles.csv", "run.json", "manifest.json", "labels.csv", "tracks.csv",
 }
 
@@ -382,10 +382,39 @@ def plot_instrument_confusions(folder: Path, out: Path, outputs: list[str]) -> N
             outputs.extend(save_figure(fig, out, f"instruments_{source}_{split}"))
 
 
+def plot_transfer_ablation(folder: Path, out: Path, outputs: list[str]) -> None:
+    folds = read_csv(folder, "fold_results.csv")
+    required = {"model", "fold", "mjf_only_ap", "combined_ap", "delta_ap"}
+    if folds is None or not required.issubset(folds.columns):
+        return
+    fig, axes = plt.subplots(1, 2, figsize=(12.5, 4.8))
+    for index, (model, group) in enumerate(folds.groupby("model", sort=True)):
+        group = group.sort_values("fold")
+        color = COLORS[index % len(COLORS)]
+        axes[0].plot(group.fold, group.mjf_only_ap, marker="o", color=color,
+                     label=f"{model} : MJF seul")
+        axes[0].plot(group.fold, group.combined_ap, marker="s", linestyle="--",
+                     color=color, label=f"{model} : MJF + JSIR")
+        axes[1].plot(group.fold, group.delta_ap, marker="o", color=color,
+                     label=f"{model} ({group.delta_ap.mean():+.3f})")
+    axes[0].set_title("AP sur les morceaux MJF de validation")
+    axes[0].set_ylabel("Average Precision")
+    axes[0].set_ylim(0, 1)
+    axes[1].set_title("Effet de l'ajout de JSIR")
+    axes[1].set_ylabel("AP combiné moins AP MJF seul")
+    axes[1].axhline(0, color="#666666", linewidth=1, linestyle=":")
+    for ax in axes:
+        ax.set_xticks(sorted(folds.fold.unique()))
+        ax.set_xlabel("Pli MJF")
+        ax.grid(axis="y")
+        ax.legend(fontsize=8)
+    outputs.extend(save_figure(fig, out, "impact_jsir_sur_mjf"))
+
+
 def plot_classification(folder: Path, out: Path) -> list[str]:
     outputs: list[str] = []
     for plot in (plot_ranking, plot_folds, plot_layers, plot_pr, plot_errors, plot_smoothing,
-                 plot_instrument_confusions):
+                 plot_instrument_confusions, plot_transfer_ablation):
         plot(folder, out, outputs)
     return outputs
 
@@ -550,7 +579,7 @@ def refresh_report(output: Path = OUTPUT, extra_dirs: tuple[Path, ...] = (), for
         current["overview"] = previous["overview"]
     lines = ["# Figures pour le rapport", "",
              "Figures PNG et SVG générées depuis les résultats du projet. Les comparaisons entre expériences utilisant des jeux de données différents ne permettent pas d'attribuer un écart au seul modèle.", "",
-             "[Mode d'emploi et actualisation](HOWTO.md)", "",
+             "[Synthèse des expériences et résultats](SYNTHESE_EXPERIENCES.md) · [Mode d'emploi et actualisation](HOWTO.md)", "",
              "Pour actualiser : `.\\.venv\\Scripts\\python.exe -m report.generate_plots`. Pour surveiller les nouvelles expériences : ajouter `--watch`.", "",
              "Les courbes « validation croisée » viennent des prédictions hors pli ; les courbes « test » décrivent le modèle retenu et restent exploratoires dans ce projet.", ""]
     for slug, entry in sorted(current.items()):
@@ -558,9 +587,10 @@ def refresh_report(output: Path = OUTPUT, extra_dirs: tuple[Path, ...] = (), for
             continue
         source = entry["source"].replace("\\", "/")
         lines.extend([f"## {source}", ""])
-        if source == "training/sklearn_gpu_results":
+        if source in {"training/sklearn_gpu_results", "results/local_mert_smoothed", "results/local_cv"}:
             lines.extend(["**Historique : ces résultats utilisent les anciennes étiquettes.**", ""])
-        if not (ROOT / source / "metrics.json").is_file() and entry["kind"] != "clustering":
+        has_final_evaluation = any((ROOT / source / name).is_file() for name in ("metrics.json", "test_summary.csv"))
+        if not has_final_evaluation and entry["kind"] != "clustering":
             lines.extend(["Expérience en cours : résultats de sélection disponibles, évaluation finale absente.", ""])
         names = {name[:-4] for name in entry["files"] if name.endswith(".png")}
         for stem in sorted(names):

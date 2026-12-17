@@ -1,5 +1,7 @@
 # Figures automatiques pour le rapport
 
+La [synthèse des expériences et des résultats](SYNTHESE_EXPERIENCES.md) rassemble les chiffres et les figures à utiliser pour rédiger le rapport final.
+
 Le [catalogue des figures](README.md) pointe vers les PNG prêts à insérer dans un document et les SVG vectoriels. Les figures sont regroupées par **dossier d'expérience** dans `report/figures/` ; les résultats MJF et MJF + JSIR ne sont pas classés ensemble, car leurs jeux de données diffèrent.
 
 ## Actualisation
