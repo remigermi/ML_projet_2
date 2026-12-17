@@ -27,4 +27,4 @@ if not torch.cuda.is_available():
 print(f"GPU: {torch.cuda.get_device_name(0)}", flush=True)
 PY
 
-python -u -m feature.extract_mert --audio-dir data/audio_pcm
+python -u -m extraction.extract_mert --audio-dir data/audio_pcm

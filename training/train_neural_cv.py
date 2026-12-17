@@ -196,8 +196,8 @@ def predict_scores(name: str, model: nn.Module, x: np.ndarray,
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--data", type=Path, default=ROOT / "data/all_features.csv")
-    parser.add_argument("--split", type=Path, default=ROOT / "data/split.json")
+    parser.add_argument("--data", type=Path, default=ROOT / "data/features/all_features.csv")
+    parser.add_argument("--split", type=Path, default=ROOT / "data/splits/mjf_tracks.json")
     parser.add_argument("--output-dir", type=Path, default=ROOT / "training/neural_cv_results")
     parser.add_argument("--models", default=",".join(DEFAULT_MODEL_NAMES))
     parser.add_argument("--folds", type=int, default=5)
@@ -340,6 +340,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-    from training._report_hook import refresh_report_if_available
-
-    refresh_report_if_available()

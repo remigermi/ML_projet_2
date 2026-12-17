@@ -1,43 +1,37 @@
-#dataset
-/JSIR/
-# Environnement Python
+# Local environments and temporary files
 .venv/
 .venv-linux/
 .cache/
 .tmp/
 __pycache__/
+*.py[cod]
+*.log
+*.zip
 
-# Données audio
-audio/
-/data/video/
+# Raw and decoded audio/video, large extracted embeddings, and trained weights
+/data/JSIR/
+/audio/
+/data/audio/
 /data/audio_pcm/
-*.wav
-*.mp3
-*.mp4
-
-# Embeddings et données générées
-data/features*.csv
-data/mert*.csv
+/data/video/
 /data/mert_parts/
 /data/mert_layer_parts/
 /data/combined_mert/
-/data/data/mert_parts/
-/data/all_features.csv
-
-# Modèles entraînés
-# Modèles entraînés et résultats
-results/
+/data/features/mert_features.csv
+/data/features/all_features.csv
+*.wav
+*.mp3
+*.mp4
+*.flac
 *.joblib
 *.pkl
 
-# Caches et essais locaux d'entrainement
+# Resumable training caches and local-only experiments
 /training/*_results/cache/
 /training/*_results/layer_cache/
-/training/*_results/*.log
 /training/jsir_transfer_ablation/cache/
+/training/solo_interval_results/
 /training/*_smoke/
+/training/*_reproduced/
 /training/bigru_all_layers_cv_results/
-/report/figures/.manifest.json
-
-
-# Résultats
+/results/

@@ -1,14 +1,8 @@
-
 import json
 import numpy as np
 import pandas as pd
 from pathlib import Path
 from sklearn.model_selection import GroupShuffleSplit
-
-
-
-import numpy as np
-import pandas as pd
 
 
 def create_window_labels(features_df, solos_df):
@@ -45,21 +39,20 @@ def create_window_labels(features_df, solos_df):
 
 def create_data_split(
     df,
-    output_path="data/split.json",
+    output_path="data/splits/mjf_tracks.json",
     test_size=0.15,
     val_size=0.15,
     random_state=42
 ):
     """
-    Sépare les morceaux en train / validation / test.
+    Split recordings into training, validation, and test sets.
 
-    Toutes les fenêtres d'un même recording_key
-    restent dans le même ensemble.
+    All windows of a track stay in the same set.
     """
 
     groups = df["track"].to_numpy()
 
-    # Première séparation : train (70%) et temporaire (30%)
+    # First split: training (70%) and temporary holdout (30%).
     splitter_1 = GroupShuffleSplit(
         n_splits=1,
         test_size=test_size + val_size,
@@ -72,7 +65,7 @@ def create_data_split(
 
     temp_df = df.iloc[temp_idx]
 
-    # Deuxième séparation : validation (15%) et test (15%)
+    # Second split: validation (15%) and test (15%).
     relative_test_size = test_size / (test_size + val_size)
 
     splitter_2 = GroupShuffleSplit(
@@ -97,7 +90,7 @@ def create_data_split(
         "test": df.iloc[test_idx]["track"].unique().tolist()
     }
 
-    # Vérification : aucun morceau ne doit apparaître dans plusieurs ensembles
+    # Check that no track appears in more than one set.
     assert not (set(split["train"]) & set(split["val"]))
     assert not (set(split["train"]) & set(split["test"]))
     assert not (set(split["val"]) & set(split["test"]))
@@ -109,7 +102,7 @@ def create_data_split(
 
 def load_or_create_split(
     df,
-    split_path="data/split.json",
+    split_path="data/splits/mjf_tracks.json",
     random_state=0
 ):
 
@@ -120,7 +113,7 @@ def load_or_create_split(
         with open(split_path, "r", encoding="utf-8") as f:
             split = json.load(f)
 
-        print("Split existant chargé.")
+        print("Loaded existing split.")
 
     else:
 
@@ -130,7 +123,7 @@ def load_or_create_split(
             random_state=random_state
         )
 
-        print("Nouveau split créé.")
+        print("Created new split.")
 
     return split
 
@@ -142,7 +135,7 @@ def prepare_datasets(
     label_column="label"
 ):
     """
-    Construit X et y pour chaque ensemble.
+    Build X and y for each partition.
     """
 
     datasets = {}
@@ -165,7 +158,7 @@ def prepare_datasets(
             dtype=int
         )
 
-        # Informations nécessaires pour le post-processing
+        # Metadata needed for temporal post-processing.
         datasets[f"meta_{name}"] = subset[
             ["track", "start_time", "end_time"]
         ].copy()
@@ -183,9 +176,9 @@ def create_sequences(
     stride=1
 ):
     """
-    Crée des séquences séparément pour chaque morceau.
+    Build sequences independently for each track.
 
-    Retourne X et y sous forme de tableaux :
+    Return X and y arrays with shapes:
     X : (n_sequences, sequence_length, n_features)
     y : (n_sequences, sequence_length)
     """
@@ -213,7 +206,7 @@ def create_sequences(
                 ["track", "start_time", "end_time"]
             ]
 
-            # Création de fenêtres de séquences
+            # Create sequence windows.
             for start in range(
                 0,
                 len(group) - sequence_length + 1,

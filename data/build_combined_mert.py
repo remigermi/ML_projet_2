@@ -92,17 +92,17 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-dir", type=Path, default=ROOT / "data/combined_mert")
     parser.add_argument("--mjf-parts", type=Path, default=ROOT / "data/mert_layer_parts")
-    parser.add_argument("--jsir-parts", type=Path, default=ROOT / "JSIR/parts_all_layers")
+    parser.add_argument("--jsir-parts", type=Path, default=ROOT / "data/JSIR/parts_all_layers")
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
     args.output_dir.mkdir(parents=True, exist_ok=True)
     jsir_labels_path = args.output_dir / "jsir_solo_labels.csv"
     subprocess.run([sys.executable, "-m", "data.prepare_jsir_labels",
                     "--parts-dir", str(args.jsir_parts),
-                    "--metadata", str(ROOT / "JSIR/metadata.json"),
-                    "--structure-dir", str(ROOT / "JSIR/structure"),
+                    "--metadata", str(ROOT / "data/JSIR/metadata.json"),
+                    "--structure-dir", str(ROOT / "data/JSIR/structure"),
                     "--output", str(jsir_labels_path)], cwd=ROOT, check=True)
-    mjf = pd.read_csv(ROOT / "data/solo_labels.csv")
+    mjf = pd.read_csv(ROOT / "data/labels/solo_labels.csv")
     jsir = pd.read_csv(jsir_labels_path)
     if mjf.duplicated(KEYS).any() or jsir.duplicated(KEYS).any():
         raise ValueError("Duplicate label keys")
@@ -120,7 +120,7 @@ def main() -> None:
     labeled = all_windows.loc[all_windows.label.notna()].copy()
     labeled["label"] = labeled.label.astype(np.int8)
     labeled["window_id"] = labeled.window_id.astype(np.int32)
-    original_split = json.loads((ROOT / "data/split.json").read_text(encoding="utf-8"))
+    original_split = json.loads((ROOT / "data/splits/mjf_tracks.json").read_text(encoding="utf-8"))
     original_tracks = {entry["source_track"] for entry in tracks_mjf}
     if set().union(*(set(original_split[name]) for name in ("train", "val", "test"))) != original_tracks:
         raise ValueError("Original split does not cover exactly the 100 MJF tracks")

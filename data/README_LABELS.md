@@ -1,19 +1,10 @@
-# Étiquettes des solos
+# Verified MJF solo labels
 
-`MJF_Solo_cleaned.csv` contient les intervalles de solo par piste. Le début est
-inclus et la fin exclue. Une fenêtre reçoit `label=1` si son centre se trouve
-dans un intervalle annoté. `no_solo_tracks.csv` liste les pistes vérifiées sans
-solo. `python -m data.label_solos` refuse désormais de générer des étiquettes
-si une piste est absente de ces deux sources : une annotation manquante ne doit
-pas être interprétée comme une absence de solo. Il refuse aussi les pistes
-annotées dont aucun intervalle ne produit de fenêtre positive.
+`annotations/MJF_Solo_cleaned.csv` lists solo intervals by track. Starts are inclusive and ends exclusive. A 5-second window receives `label=1` when its center lies inside an annotated interval. `annotations/no_solo_tracks.csv` lists the verified track with no solo. The cleaned sources contain 209 intervals across 99 positive tracks and one negative track. The original table is retained as `annotations/MJF_Solo_original.csv`.
 
-Corrections vérifiées par l'utilisateur :
+Corrections confirmed during annotation review:
 
-- `Mystic Woman (Part 2)` : solo de guitare de 0:00 à 3:51 (231 secondes).
-- `Catfish Blues` : aucun solo dans l'extrait disponible. Les deux anciens
-  intervalles, situés après la fin de l'extrait de 100 secondes, ont été retirés.
+- `Mystic Woman (Part 2)`: guitar solo from 0:00 through 3:51 (231 seconds).
+- `Catfish Blues`: no solo in the available 100-second excerpt. Two old intervals beyond the excerpt were removed.
 
-Après chaque modification des sources, relancer `python -m data.label_solos`,
-puis les entraînements. Les anciens scores ne sont plus comparables si la
-stratification des plis change avec les étiquettes.
+`python -m data.label_solos` requires every feature track to appear in one of these two sources. Missing annotations are not interpreted as negative labels. The command also rejects a positive track with no positive window. Run it again after changing the sources, and retrain affected models: previous scores may use different labels and CV stratification.

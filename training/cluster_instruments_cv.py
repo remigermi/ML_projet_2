@@ -6,7 +6,7 @@ Run from the repository root::
 
 The 12-layer NPZ shards are preferred when present (layer 6 by default).
 Otherwise the script uses the existing layer-12 MERT CSV. The held-out test
-tracks in data/split.json are never used for fitting or scoring.
+tracks in data/splits/mjf_tracks.json are never used for fitting or scoring.
 """
 
 from __future__ import annotations
@@ -164,11 +164,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", choices=("auto", "parts", "csv"), default="auto")
     parser.add_argument("--parts-dir", type=Path, default=ROOT / "data/mert_layer_parts")
-    parser.add_argument("--features", type=Path, default=ROOT / "data/mert_features.csv")
+    parser.add_argument("--features", type=Path, default=ROOT / "data/features/mert_features.csv")
     parser.add_argument("--layer", type=int, default=6)
-    parser.add_argument("--labels", type=Path, default=ROOT / "data/solo_labels.csv")
-    parser.add_argument("--annotations", type=Path, default=ROOT / "data/MJF_Solo_cleaned.csv")
-    parser.add_argument("--split", type=Path, default=ROOT / "data/split.json")
+    parser.add_argument("--labels", type=Path, default=ROOT / "data/labels/solo_labels.csv")
+    parser.add_argument("--annotations", type=Path, default=ROOT / "data/annotations/MJF_Solo_cleaned.csv")
+    parser.add_argument("--split", type=Path, default=ROOT / "data/splits/mjf_tracks.json")
     parser.add_argument("--output-dir", type=Path)
     parser.add_argument("--folds", type=int, default=5)
     parser.add_argument("--pca-components", type=int, default=64)
@@ -330,6 +330,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-    from training._report_hook import refresh_report_if_available
-
-    refresh_report_if_available()

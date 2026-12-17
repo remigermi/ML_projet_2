@@ -1,7 +1,7 @@
 """Compare MERT layers 1-12 with grouped CV, then test the CV winner once.
 
 The input is a directory of per-track NPZ shards from
-``feature.extract_mert_layers``. Each layer uses the same five track-grouped
+``extraction.extract_mert_layers``. Each layer uses the same five track-grouped
 folds and the same model grid. Run from the repository root::
 
     python -m training.compare_mert_layers --device cuda
@@ -120,8 +120,8 @@ def fit_and_predict(name: str, parameter: float | None, train: np.ndarray,
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--parts-dir", type=Path, default=ROOT / "data/mert_layer_parts")
-    parser.add_argument("--labels", type=Path, default=ROOT / "data/solo_labels.csv")
-    parser.add_argument("--split", type=Path, default=ROOT / "data/split.json")
+    parser.add_argument("--labels", type=Path, default=ROOT / "data/labels/solo_labels.csv")
+    parser.add_argument("--split", type=Path, default=ROOT / "data/splits/mjf_tracks.json")
     parser.add_argument("--output-dir", type=Path, default=ROOT / "training/layer_cv_results")
     parser.add_argument("--models", default=",".join(DEFAULT_MODEL_NAMES))
     parser.add_argument("--folds", type=int, default=5)
@@ -317,6 +317,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-    from training._report_hook import refresh_report_if_available
-
-    refresh_report_if_available()

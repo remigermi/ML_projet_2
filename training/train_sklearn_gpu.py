@@ -165,8 +165,8 @@ def choose_smoothing(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--data", type=Path, default=ROOT / "data/all_features.csv")
-    parser.add_argument("--split", type=Path, default=ROOT / "data/split.json")
+    parser.add_argument("--data", type=Path, default=ROOT / "data/features/all_features.csv")
+    parser.add_argument("--split", type=Path, default=ROOT / "data/splits/mjf_tracks.json")
     parser.add_argument("--output-dir", type=Path, default=ROOT / "results/sklearn_gpu")
     parser.add_argument("--device", choices=("cpu", "cuda"), default="cuda")
     parser.add_argument("--feature-sets", default=",".join(FEATURE_SETS))
@@ -175,7 +175,7 @@ def main() -> None:
     args = parser.parse_args()
 
     if args.device == "cuda" and not torch.cuda.is_available():
-        raise RuntimeError("CUDA is unavailable. Select a GPU runtime in Colab.")
+        raise RuntimeError("CUDA is unavailable on this machine; use --device cpu or install a compatible local GPU setup.")
     if args.sample_rows_per_split is not None and args.sample_rows_per_split < 4:
         parser.error("--sample-rows-per-split must be at least 4")
     feature_sets = parse_names(args.feature_sets, FEATURE_SETS)
@@ -309,6 +309,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-    from training._report_hook import refresh_report_if_available
-
-    refresh_report_if_available()

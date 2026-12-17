@@ -1,14 +1,14 @@
 # MERT on Kuma
 
 This job resumes the layer-12 MERT extraction from the per-track CSV files in
-`data/mert_parts/`. The final output is `data/mert_features.csv`.
+`data/mert_parts/`. The final output is `data/features/mert_features.csv`.
 
 1. Connect to `kuma.hpc.epfl.ch` with your Gaspar account (use EPFL VPN if off
    campus). Work in a personal directory such as
    `/work/cs-433/<username>/ML_projet_2`.
 2. Copy these paths from the local project, preserving their layout:
-   `data/audio_pcm/`, `data/mert_parts/`, `feature/feature_mert.py`,
-   `feature/extract_mert.py`, `.cache/huggingface/`, and `hpc/`.
+   `data/audio_pcm/`, `data/mert_parts/`, `extraction/feature_mert.py`,
+   `extraction/extract_mert.py`, `.cache/huggingface/`, and `hpc/`.
    The original videos are not needed. Copying `data/mert_parts/` while the local
    CPU job is still running gives Kuma a snapshot; it may recompute any tracks
    completed locally after that snapshot.
@@ -33,7 +33,7 @@ This job resumes the layer-12 MERT extraction from the per-track CSV files in
    If your Gaspar login has multiple Slurm accounts, add
    `--account=<your-account>` to `sbatch`.
 5. Monitor with `squeue -u "$USER"` and `tail -f mert-<job-id>.out`. When the job
-   completes, copy `data/mert_features.csv` back to the local project.
+   completes, copy `data/features/mert_features.csv` back to the local project.
 
 The job requests one L40S GPU with Kuma's academic QoS. Check
 [SCITAS Kuma](https://scitas-doc.epfl.ch/supercomputers/kuma/) and

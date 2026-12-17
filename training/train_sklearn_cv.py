@@ -1,6 +1,6 @@
 """Five-fold, track-grouped cross-validation for solo classification.
 
-The 70 train and 15 validation tracks in data/split.json form the development
+The 70 train and 15 validation tracks in data/splits/mjf_tracks.json form the development
 set. The 15 test tracks remain outside every fold. Run from the repo root::
 
     .venv/Scripts/python -m training.train_sklearn_cv
@@ -160,8 +160,8 @@ def evaluation_metrics(labels: np.ndarray, predicted: np.ndarray) -> dict:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--data", type=Path, default=ROOT / "data/all_features.csv")
-    parser.add_argument("--split", type=Path, default=ROOT / "data/split.json")
+    parser.add_argument("--data", type=Path, default=ROOT / "data/features/all_features.csv")
+    parser.add_argument("--split", type=Path, default=ROOT / "data/splits/mjf_tracks.json")
     parser.add_argument("--output-dir", type=Path, default=ROOT / "training/cv_results")
     parser.add_argument("--folds", type=int, default=5)
     parser.add_argument("--feature-sets", default=",".join(FEATURE_SETS))
@@ -339,6 +339,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-    from training._report_hook import refresh_report_if_available
-
-    refresh_report_if_available()

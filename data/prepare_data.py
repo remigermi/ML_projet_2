@@ -1,9 +1,9 @@
-
 import numpy as np
 import librosa
 from pathlib import Path
 import os
-import numpy as np, pandas as pd, soundfile  as sf
+import pandas as pd
+import soundfile as sf
 import json
 
 # ============================================================
@@ -215,16 +215,15 @@ def family(name):
 
 def create_data_split(
     df,
-    output_path="data/split.json",
+    output_path="data/splits/mjf_tracks.json",
     test_size=0.15,
     val_size=0.15,
     random_state=0
 ):
     """
-    Sépare les morceaux en train, validation et test.
+    Split tracks into training, validation, and test sets.
 
-    La séparation se fait au niveau des recording_key :
-    toutes les fenêtres d'un même morceau restent dans le même ensemble.
+    All windows from one track stay in the same set.
     """
 
     keys = df["track"].dropna().unique().copy()
@@ -237,7 +236,7 @@ def create_data_split(
     n_val = max(1, round(val_size * n))
 
     if n_test + n_val >= n:
-        raise ValueError("Pas assez de morceaux pour créer les trois ensembles.")
+        raise ValueError("Not enough tracks to create three partitions.")
 
     split = {
         "test": keys[:n_test].tolist(),
@@ -261,7 +260,7 @@ def prepare_classical_data(
     label_column="label"
 ):
     """
-    Construit les matrices X et y pour les modèles classiques.
+    Build X and y arrays for classical models.
     """
 
     train_df = df[

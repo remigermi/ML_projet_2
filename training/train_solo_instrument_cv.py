@@ -248,7 +248,7 @@ def baseline_comparison(baseline_dir, development, fold_ids, fold_results):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dataset-dir", type=Path, default=ROOT / "data/combined_mert")
-    parser.add_argument("--annotations", type=Path, default=ROOT / "data/MJF_Solo_cleaned.csv")
+    parser.add_argument("--annotations", type=Path, default=ROOT / "data/annotations/MJF_Solo_cleaned.csv")
     parser.add_argument("--output-dir", type=Path, default=ROOT / "training/solo_instrument_cv_results")
     parser.add_argument("--baseline-dir", type=Path, default=ROOT / "training/bigru_layer6_cv_results")
     parser.add_argument("--layer", type=int, default=6)
@@ -386,5 +386,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-    from training._report_hook import refresh_report_if_available
-    refresh_report_if_available()

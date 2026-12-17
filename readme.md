@@ -1,222 +1,119 @@
-# Détection et Localisation Multimodale de Solos Musicaux en Concert Live
+# Instrumental solo detection in Montreux Jazz Festival recordings
 
-Ce projet vise à détecter automatiquement les instants de début et de fin (`tc_in`, `tc_out`) des solos instrumentaux dans des enregistrements de concerts live du **Montreux Jazz Festival (MJF)**, à identifier l'instrument soliste, et à évaluer **dans quelle mesure l'information vidéo améliore la localisation temporelle et la classification par rapport à l'audio seul**.
+This repository studies **when an instrumental solo begins and ends** in a live recording, and which instrument is playing it. The original project plan also proposed comparing audio with concert video. The completed experiments are **audio only**; no video model or audio-video fusion result is available.
 
----
+## What is included
 
-## Table des Matières
+The [data directory guide](data/README.md) explains the inputs and outputs. The [extraction directory](extraction/README.md) contains the code that produces audio features; `data/features/` contains the resulting tables.
 
-1. [Diagnostic et Structure du Dataset](#1-diagnostic-et-structure-du-dataset)
-2. [Architecture du Dépôt](#2-architecture-du-dépôt)
-3. [Installation](#3-installation)
-4. [Méthodologie Complète](#4-méthodologie-complète)
-5. [Feuille de Route (Sprint de 3 Semaines)](#5-feuille-de-route-sprint-de-3-semaines)
-6. [Protocole d&#39;Évaluation et Métriques](#6-protocole-dévaluation-et-métriques)
-7. [Analyse d&#39;Erreurs et Étude d&#39;Ablation](#7-analyse-derreurs-et-étude-dablation)
-8. [Exécution Rapide](#8-exécution-rapide)
+| Path | Purpose | In Git? |
+| --- | --- | --- |
+| `data/annotations/MJF_Solo_cleaned.csv`, `data/annotations/no_solo_tracks.csv` | Corrected MJF solo intervals and verified track without a solo | Yes |
+| `data/features/classical_features.csv`, `data/labels/solo_labels.csv`, `data/splits/mjf_tracks.json` | 69 acoustic features, binary window labels, fixed 70/15/15 track split | Yes |
+| `results/layer_cv_results/`, selected `training/*_results/` | Saved fold scores, predictions and metrics | Selected runs only |
+| `training/solo_interval_results/` | Generated interval metrics and plots | No; rebuild from saved predictions |
+| `data/video/`, `data/audio_pcm/` | Restricted MJF videos and decoded audio | No; obtain from the authorized MJF provider |
+| `data/mert_layer_parts/` | Twelve-layer MERT embeddings for 100 MJF tracks | No; extract from the authorized audio or restore the team's NPZ archive |
+| `data/JSIR/` | Public JSIR repository, audio, annotations and extracted NPZ files | No; obtain separately |
 
----
+The cleaned MJF table contains **209 intervals in 99 annotated tracks**; one additional track is verified as having no solo. The 100 recordings produce **17,433** windows of 5 seconds with a 2.5-second hop. A window is positive if its center falls in an annotated interval. The original plan's 0.5-second grid and concert-level grouping were not implemented. Cross-validation groups by **track**, so excerpts from the same concert can still cross folds. The fixed MJF test set contains 15 tracks and has been examined during development; test scores are exploratory.
 
-## 1. Diagnostic et Structure du Dataset
+Documentation, notebook instructions, and user-facing code text are in English. Original annotation values and saved result filenames are preserved for reproducibility.
 
-L'analyse exploratoire du fichier d'annotations `MJF_Solo_Indexed_by_ Maguette_Diouf.csv` met en évidence les caractéristiques suivantes :
+## Installation
 
-| Caractéristique               | Détail / Valeur                                                                                                                                       |
-| :----------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Volumétrie globale**  | **210 segments de solos** répartis sur **99 paires vidéo/audio** (`.mp4` / `.wav`) issues de **88 concerts** (1972–2024)      |
-| **Densité par extrait** | De **1 à 7 solos** par morceau (moyenne : **2,12**, médiane : **2**) — aucun chevauchement intra-vidéo                           |
-| **Durées des solos**    | Total : **274,4 min (~4,57 h)** · Médiane : **57,0 s** · Moyenne : **78,4 s** · Min : **7,0 s** · Max : **542,0 s** |
-| **Format des timecodes** | `HH:MM:SS:FF` à la seconde près (`FF = 00` sur l'intégralité du fichier)                                                                       |
+Run commands from the repository root. Python **3.12** is the tested local version. On Windows PowerShell:
 
-### Regroupement des 23 libellés bruts en 5 macro-classes
-
-Pour éviter la dispersion sur des classes trop rares tout en conservant la finesse musicale, les 23 libellés de `recording_instrument` sont regroupés en **5 macro-classes** :
-
-| Macro-classe              | Nombre de segments | Libellés bruts inclus                                                                                                                                                                               |
-| :------------------------ | :----------------: | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **`guitar`**      |    **68**    | *guitare électrique* (65), *guitare* (2), *guitare folk* (1)                                                                                                                                  |
-| **`winds_brass`** |    **59**    | *saxophone* (34), *trompette* (10), *flûte traversière* (4), *trombone* (3), *clarinette* (2), *saxophone soprano* (2), *harmonica* (2), *bugle* (1), *saxophone; trompette* (1) |
-| **`keyboards`**   |    **44**    | *piano* (32), *synthé* (7), *piano / synthé* (3), *orgue* (1), *clavier* (1)                                                                                                             |
-| **`bass`**        |    **18**    | *basse* (11), *contrebasse* (7)                                                                                                                                                                  |
-| **`drums_perc`**  |    **17**    | *batterie* (13), *percussions* (3), *congas* (1)                                                                                                                                               |
-
-### Points d'attention et cas particuliers à traiter
-
-1. **Absence de solos vocaux purs (`vocals`) :** Bien que l'énoncé mentionne la voix, le CSV ne contient aucun solo vocal en tant que classe cible (la voix n'apparaît que ponctuellement en accompagnement dans `recording_comment`, ex. *"voix au dessus quelques fois"*). Les **4 segments de `violon`** sont trop peu nombreux pour constituer une classe dédiée et sont écartés ou regroupés en `other`.
-2. **Annotations couvrant toute la vidéo :** 4 lignes (*Blues No. 3*, *Drum Solo*, *Sakura Sakura*) correspondent à des morceaux entiers (`00:00:00:00` jusqu'à la fin). Leur durée exacte doit être extraite directement depuis les métadonnées des fichiers `.wav`/`.mp4` (`ffprobe` ou `soundfile`).
-3. **Indices sur l'intérêt et les pièges de la vidéo :** Les commentaires manuels soulignent l'importance du cadrage caméra en concert live (ex. *"gros plan video sur piano"*, *"image focus sur la flute"*, *"beaucoup de focus sur guitare"*), mais aussi ses limites (ex. *"applaudissement tout le long, pas de focus sur le piano"*).
-
----
-
-## 2. Architecture du Dépôt
-
-```text
-mjf-solo-detection/
-├── data/
-│   ├── raw/                  # Fichiers .mp4, .wav et MJF_Solo_Indexed_by_ Maguette_Diouf.csv
-│   ├── processed/            # CSV nettoyé, splits train/val/test, matrices cibles (.npy)
-│   └── features/             # Embeddings audio et vidéo pré-extraits (.npy)
-├── src/
-│   ├── prepare_data.py       # Nettoyage, conversion timecodes, mapping classes, split stratifié
-│   ├── extract_audio.py      # Extraction d'embeddings musicaux (MERT-v1-95M) + descripteurs acoustiques
-│   ├── extract_video.py      # Extraction cadrage (YOLOv8) + visuel/mouvement (CLIP / Optical Flow)
-│   ├── models.py             # Réseaux séquentiels (BiGRU / TCN) et modules de fusion multimodale
-│   ├── train.py              # Boucle d'entraînement, pondération des classes et checkpoints
-│   └── evaluate.py           # Post-traitement (conversion en timecodes) et calcul F1 / mAP@tIoU
-├── notebooks/
-│   └── error_analysis.ipynb  # Visualisation des timelines et étude d'ablation Audio vs Vidéo
-├── checkpoints/              # Poids des meilleurs modèles sauvegardés (.pt)
-├── results/                  # Tables de métriques, timecodes prédits (.csv) et figures
-├── requirements.txt
-└── README.md
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
----
+On Linux/macOS, use `python3.12 -m venv .venv`, activate it, and replace `.\.venv\Scripts\python.exe` below with `python`. A CPU PyTorch build is sufficient for the classical models and the smaller neural runs. For MERT extraction, install a PyTorch build compatible with your CUDA driver from [the PyTorch instructions](https://pytorch.org/get-started/locally/), then install the remaining requirements. The model `m-a-p/MERT-v1-95M` is fetched from Hugging Face on first use; internet access and model-license compliance are required.
 
-## 3. Installation
+Sanity check the existing results without downloading any audio:
 
-```bash
-python -m venv venv
-source venv/bin/activate  # Windows : venv\Scripts\activate
-pip install torch torchaudio transformers ultralytics opencv-python-headless soundfile librosa pandas numpy scikit-learn matplotlib tqdm
+```powershell
+.\.venv\Scripts\python.exe -m unittest training.test_evaluate_solo_intervals -v
+.\.venv\Scripts\python.exe -m training.evaluate_solo_intervals
 ```
 
----
+The second command rebuilds the CNN's solo intervals and event metrics from the saved MJF predictions in `results/layer_cv_results/`. Its outputs are in `training/solo_interval_results/`.
 
-## 4. Méthodologie Complète
+## Rebuild the MJF experiment from source audio
 
-### Étape A : Préparation des données et prévention des fuites (*Data Leakage*)
+**Access requirement.** The original MJF videos are not distributed here. Obtain the 100 authorized MP4 files from the project data owner and put them in `data/video/`. Their stems must correspond to the track IDs in `data/annotations/MJF_Solo_cleaned.csv` / `data/annotations/no_solo_tracks.csv`. Do not redistribute the restricted recordings. The following steps create large local files and take substantial compute time.
 
-* **Conversion des timecodes :** Transformation de `HH:MM:SS:FF` en secondes flottantes (`tc_in_sec`, `tc_out_sec`).
-* **Découpage par concert (`recording_key`) :** Les ensembles **Train (70 %)**, **Validation (15 %)** et **Test (15 %)** sont construits via `StratifiedGroupKFold` en groupant par `recording_key` (88 concerts). Un même concert n'apparaît jamais simultanément en entraînement et en évaluation afin d'empêcher le modèle de mémoriser l'acoustique d'une salle ou le décor scénique.
-* **Discrétisation temporelle :** Chaque morceau est découpé sur une grille régulière de pas **$\Delta t = 0.5\text{ s}$** (2 trames par seconde). La vérité terrain d'un morceau de $T$ trames est encodée sous forme d'une matrice binaire $Y \in \{0, 1\}^{T \times C}$ ($C = 5$ classes ; une ligne nulle correspond à un segment hors-solo).
+1. Decode the videos to mono 22,050 Hz PCM WAV and extract the classical descriptors:
 
-### Étape B : Extraction des représentations (Encodeurs pré-entraînés figés)
+   ```powershell
+   .\.venv\Scripts\python.exe -m extraction.convert_mp4_audio --mp4-dir data/video --wav-dir data/audio_pcm
+   .\.venv\Scripts\python.exe -m extraction.extract_classical --audio-dir data/audio_pcm --output data/features/classical_features.csv
+   ```
 
-Pour garantir un entraînement rapide et reproductible dans le délai imparti, les encodeurs lourds sont figés et exécutés **une seule fois** pour sauvegarder les séquences de features en `.npy` :
+2. Extract all twelve MERT layers locally. The output is one resumable NPZ shard per track in `data/mert_layer_parts/`. The CPU command works without a GPU but takes substantially longer. Use `--device cuda` instead if your computer has a compatible NVIDIA GPU. See the [MJF layer guide](training/README_MERT_LAYERS.md) for the training protocol.
 
-1. **Modalité Audio (`extract_audio.py`) :**
+   ```powershell
+   .\.venv\Scripts\python.exe -m extraction.extract_mert_layers --audio-dir data/audio_pcm --output-dir data/mert_layer_parts --device cpu
+   ```
 
-   * **Représentation principale :** Extraction d'embeddings musicaux par fenêtre glissante de **$2.0\text{ s}$** (pas de **$0.5\text{ s}$**) via **MERT-v1-95M** (modèle de fondation pré-entraîné sur la musique).
-   * **Descripteurs acoustiques complémentaires (optionnel) :** Énergie RMS par bande spectrale et densité d'attaques (*onset strength* via `librosa`) pour renforcer la détection des solos percussifs et de basse.
-2. **Modalité Vidéo (`extract_video.py`) :**
+3. Export layer 12 to the CSV expected by the earlier feature-based baselines and regenerate labels. The NPZ files store float16 embeddings, so these re-exported values may differ slightly from the original float32 CSV. `data/labels/solo_labels.csv` is already committed if only the layer sweep is needed.
 
-   * Échantillonnage synchronisé à **2 fps** (1 frame toutes les **$0.5\text{ s}$**, calé sur la grille audio).
-   * **Descripteurs de cadrage caméra (YOLOv8n) :**
-     * *Ratio de gros plan :* aire relative de la plus grande boîte englobante `person` détectée dans l'image (un cadrage serré sur un musicien est un indicateur fort de solo).
-     * *Densité scénique :* nombre total de personnes détectées (distinction entre gros plan sur soliste et plan large sur l'ensemble du groupe).
-   * **Descripteurs visuels et moteurs :**
-     * Embeddings sémantiques par frame via **CLIP (ViT-B/32)** (capture la présence visuelle de l'instrument à l'image : guitare, clavier, cuivres, batterie).
-     * Norme moyenne du flux optique dense (**OpenCV Farneback**) à l'intérieur de la boîte du musicien principal (capture l'intensité gestuelle, particulièrement discriminante pour la batterie, le piano et la guitare).
+   ```powershell
+   .\.venv\Scripts\python.exe -m extraction.export_mert_layer_csv --parts-dir data/mert_layer_parts --output data/features/mert_features.csv --layer 12
+   .\.venv\Scripts\python.exe -m data.label_solos
+   ```
 
-### Étape C : Modélisation séquentielle et fusion multimodale (`models.py`)
+4. Run the MJF experiments. The 12-layer comparison is the main audio model sweep and may take many hours. Every training command writes fold results, out-of-fold predictions, test predictions and a `metrics.json` file to its output directory. Use a **new output directory** when changing data or hyperparameters; otherwise resumable caches may no longer describe the run.
 
-Un réseau séquentiel léger (**BiGRU à 2 couches** ou **TCN** — *Temporal Convolutional Network*) modélise le contexte temporel avant et après chaque instant $t$ pour prédire les probabilités $\hat{P} \in [0, 1]^{T \times C}$.
+   ```powershell
+   .\.venv\Scripts\python.exe -m training.train_sklearn_cv --folds 5 --output-dir training/cv_reproduced
+   .\.venv\Scripts\python.exe -m training.train_sklearn_cv --folds 5 --models xgboost,lightgbm --feature-sets classical,mert,combined --output-dir training/boosting_reproduced
+   .\.venv\Scripts\python.exe -m training.train_neural_cv --folds 5 --epochs 20 --device cpu --output-dir training/neural_reproduced
+   .\.venv\Scripts\python.exe -m training.compare_mert_layers --folds 5 --epochs 20 --models logistic,mlp,temporal_cnn --device cpu --parts-dir data/mert_layer_parts --output-dir training/mjf_layers_reproduced
+   .\.venv\Scripts\python.exe -m training.compare_mert_layers --folds 5 --epochs 20 --models bigru --device cpu --parts-dir data/mert_layer_parts --output-dir training/mjf_bigru_reproduced
+   .\.venv\Scripts\python.exe -m training.cluster_instruments_cv --source parts --layer 6
+   ```
 
-* **Fonction de perte :** `BCEWithLogitsLoss` avec pondération positive (`pos_weight`) calculée sur le jeu d'entraînement pour compenser le déséquilibre entre classes fréquentes (`guitar`, `winds_brass`) et minoritaires (`bass`, `drums_perc`), ainsi que la proportion de trames hors-solo.
-* **Architectures comparées :**
-  1. **Audio seul (Baseline)** : séquence d'embeddings MERT $\rightarrow$ BiGRU $\rightarrow$ classification par pas de $0.5\text{ s}$.
-  2. **Vidéo seule** : séquence de features YOLO + CLIP/Optical Flow $\rightarrow$ BiGRU $\rightarrow$ classification par pas de $0.5\text{ s}$.
-  3. **Multimodal — Fusion tardive (*Late Fusion*)** : combinaison linéaire des probabilités issues des deux modèles unimodaux :
-     $$
-     \hat{P}_{\text{multi}} = \alpha \hat{P}_{\text{audio}} + (1 - \alpha) \hat{P}_{\text{video}}, \quad \alpha \in [0, 1] \text{ optimisé sur la validation}
-     $$
-  4. **Multimodal — Fusion intermédiaire (*Feature Fusion*)** : projection linéaire des vecteurs audio et vidéo vers une dimension latente commune ($d = 128$), normalisation (`LayerNorm`), concaténation, puis passage dans le BiGRU partagé.
+   The default layer sweep has three Logistic Regression settings per layer, plus MLP and CNN. Pass `--models bigru` separately, as above. The selected CNN in the saved experiment uses MERT layer 6; the best BiGRU validation layer is 8. To evaluate timecodes for a reproduced CNN run, point the interval evaluator to its prediction directory:
 
-### Étape D : Post-traitement — Conversion des probabilités en timecodes (`evaluate.py`)
+   ```powershell
+   .\.venv\Scripts\python.exe -m training.evaluate_solo_intervals --predictions-dir training/mjf_layers_reproduced --output-dir training/solo_interval_reproduced
+   ```
 
-Pour transformer les courbes de probabilités trame par trame en paires d'intervalles propres `[tc_in, tc_out]` :
+## Rebuild the JSIR and combined-data experiments
 
-1. **Lissage temporel :** Application d'un filtre médian sur **3 à 5 trames** ($1.5\text{ s}$ à $2.5\text{ s}$) afin d'éliminer les micro-oscillations isolées.
-2. **Seuillage par hystérésis :** Déclenchement du début d'un solo lorsque $\hat{P}_{t,c} > \theta_{\text{high}}$ (ex. $0.55$) et maintien tant que $\hat{P}_{t,c} > \theta_{\text{low}}$ (ex. $0.35$). Ce double seuil évite de fragmenter un même solo lors d'une courte pause musicale.
-3. **Filtrage morphologique :**
-   * Fusion de deux segments du même instrument séparés par un silence inférieur à **$2.0\text{ s}$**.
-   * Suppression de toute détection de durée inférieure à **$4.0\text{ s}$** (le solo le plus court du dataset dure $7.0\text{ s}$).
+Clone [JSIR](https://github.com/MALerLab/JSIR) into `data/JSIR/` with `git clone https://github.com/MALerLab/JSIR data/JSIR`, then obtain its audio according to its own documentation. The experiment used **265 accessible WAV files** out of 267 metadata entries; two were unavailable. Six of the 265 have no usable structure labels. Preserve the same set if comparing against the saved scores. JSIR's section labels are transformed into solo-window labels by `data.prepare_jsir_labels`; unlabeled sections are excluded rather than treated as negatives.
 
----
+After placing the 265 WAVs in `data/JSIR/audio/`, extract all twelve layers locally and build the combined index:
 
-## 5. Feuille de Route (Sprint de 3 Semaines)
-
-### Semaine 1 : Préparation des Données & Baseline Audio
-
-* **Jours 1–2 — Nettoyage & Split sans fuite (`prepare_data.py`) :**
-  * Convertir les timecodes en secondes, résoudre les 4 entrées *"Vidéo entière"* via la durée réelle des fichiers audio/vidéo, et mapper les 23 libellés vers les 5 macro-classes.
-  * Générer le split **Train (70 %) / Val (15 %) / Test (15 %)** groupé par `recording_key` et construire les matrices cibles $Y \in \{0, 1\}^{T \times 5}$ au pas de $0.5\text{ s}$.
-* **Jours 3–4 — Extraction des features Audio (`extract_audio.py`) :**
-  * Extraire et sauvegarder en `.npy` les séquences d'embeddings **MERT-v1-95M** pour les 99 fichiers `.wav`.
-* **Jours 5–7 — Baseline Audio & Métriques (`train.py`, `evaluate.py`) :**
-  * Entraîner le modèle **Audio seul** (BiGRU), implémenter le post-traitement par hystérésis et valider le calcul automatisé de **F1-score** et **mAP @ tIoU**.
-
-### Semaine 2 : Extraction Vidéo Légère & Étude d'Ablation Multimodale
-
-* **Jours 8–10 — Extraction des features Vidéo à 2 fps (`extract_video.py`) :**
-  * Extraire à $0.5\text{ s}$ d'intervalle les métriques de cadrage **YOLOv8n** (taille relative de la plus grande boîte `person`, nombre de personnes) et les features visuelles/motrices (**CLIP ViT-B/32** + flux optique).
-* **Jours 11–14 — Entraînement Comparatif (`models.py`, `train.py`) :**
-  * Entraîner sur exactement le même split les modèles **Vidéo seule**, **Fusion tardive** et **Fusion intermédiaire**.
-  * Optimiser les hyperparamètres de post-traitement ($\theta_{\text{high}}$, $\theta_{\text{low}}$, $\alpha$) exclusivement sur l'ensemble de validation.
-
-### Semaine 3 : Analyse d'Erreurs, Visualisations & Rapport Final
-
-* **Jours 15–17 — Quantification de l'apport vidéo (`error_analysis.ipynb`) :**
-  * Comparer les performances **par macro-classe d'instrument** pour déterminer quels instruments bénéficient le plus du signal vidéo.
-  * Comparer l'erreur moyenne de bordure (en secondes) sur `tc_in` et `tc_out` entre l'audio seul et le multimodal.
-  * Documenter 2 études de cas illustrées : un cas où la vidéo corrige une erreur audio (gros plan caméra sur le soliste) et un cas où elle dégrade la prédiction (plan sur le public ou sur le chanteur).
-* **Jours 18–21 — Finalisation du Livrable :**
-  * Générer les figures de timelines comparatives (vérité terrain vs courbes de probabilité Audio et Audio+Vidéo) et rédiger le rapport final.
-
----
-
-## 6. Protocole d'Évaluation et Métriques
-
-Les modèles sont évalués sur le jeu de test tenu à l'écart selon deux axes complémentaires :
-
-1. **Évaluation au niveau trame (pas de $0.5\text{ s}$) :**
-   * **F1-score par classe** et **F1-score macro** (mesure la qualité de reconnaissance de l'instrument à chaque instant).
-2. **Évaluation au niveau segment (localisation des timecodes) :**
-   * **tIoU (*temporal Intersection over Union*)** entre chaque segment prédit $[t_{\text{in}}, t_{\text{out}}]$ et la vérité terrain $[g_{\text{in}}, g_{\text{out}}]$ :
-     $$
-     \text{tIoU} = \frac{\max(0, \min(t_{\text{out}}, g_{\text{out}}) - \max(t_{\text{in}}, g_{\text{in}}))}{\max(t_{\text{out}}, g_{\text{out}}) - \min(t_{\text{in}}, g_{\text{in}})}
-     $$
-   * **mAP @ tIoU** aux seuils **$0.3$** (détection souple), **$0.5$** (standard) et **$0.7$** (localisation stricte).
-   * **MAE de bordure (en secondes) :** erreur absolue moyenne sur le début ($|t_{\text{in}} - g_{\text{in}}|$) et la fin ($|t_{\text{out}} - g_{\text{out}}|$) pour les solos correctement appariés ($\text{tIoU} \ge 0.5$).
-
-| Configuration                                 | F1 Macro (Trame) | mAP @ tIoU=0.3 | mAP @ tIoU=0.5 | mAP @ tIoU=0.7 | MAE bordure (s) |
-| :-------------------------------------------- | :--------------: | :------------: | :------------: | :------------: | :-------------: |
-| **Audio seul** (BiGRU + MERT)           |        —        |       —       |       —       |       —       |       —       |
-| **Vidéo seule** (BiGRU + YOLO/CLIP)    |        —        |       —       |       —       |       —       |       —       |
-| **Multimodal — Fusion tardive**        |        —        |       —       |       —       |       —       |       —       |
-| **Multimodal — Fusion intermédiaire** |        —        |       —       |       —       |       —       |       —       |
-
----
-
-## 7. Analyse d'Erreurs et Étude d'Ablation
-
-Pour répondre précisément à la problématique *"dans quelle mesure l'information vidéo aide-t-elle ?"*, l'analyse finale s'articule autour de trois questions :
-
-1. **Gain par famille d'instruments :** La vidéo améliore-t-elle davantage les instruments harmoniques/mélodiques souvent noyés dans le mix (`guitar`, `keyboards`) que les instruments à forte signature transitoire (`drums_perc`) ?
-2. **Précision des frontières temporelles (`tc_in` / `tc_out`) :** Le changement de plan caméra (coupure vers un gros plan sur le soliste) précède-t-il ou suit-il le début musical réel du solo ?
-3. **Limites de la réalisation live :** Quantification des faux positifs générés par la vidéo lorsque le réalisateur filme un musicien qui n'est pas en train de jouer en solo (plan de coupe sur le batteur, réaction d'un musicien ou plan sur le public).
-
----
-
-## 8. Exécution Rapide
-
-```bash
-# 1. Nettoyer les annotations et générer les splits Train / Val / Test
-python src/prepare_data.py \
-  --csv "data/raw/MJF_Solo_Indexed_by_ Maguette_Diouf.csv" \
-  --media_dir data/raw/ \
-  --out data/processed/
-
-# 2. Extraire les features audio (MERT) et vidéo (YOLO + CLIP) une seule fois
-python src/extract_audio.py --splits data/processed/splits.csv --out data/features/audio/
-python src/extract_video.py --splits data/processed/splits.csv --out data/features/video/
-
-# 3. Entraîner les modèles unimodaux et multimodaux
-python src/train.py --modality audio --epochs 30
-python src/train.py --modality video --epochs 30
-python src/train.py --modality multimodal --fusion intermediate --epochs 30
-
-# 4. Évaluer sur le jeu de test et exporter les timecodes prédits
-python src/evaluate.py --checkpoint checkpoints/multimodal_best.pt --split test --out results/predictions.csv
+```powershell
+.\.venv\Scripts\python.exe -m extraction.extract_jsir_mert --audio-dir data/JSIR/audio --output-dir data/JSIR/parts_all_layers --device cpu
+.\.venv\Scripts\python.exe -m data.build_combined_mert
 ```
+
+Then run the combined experiments, keeping the existing 15 MJF test tracks separate and grouping multiple versions of each JSIR standard together:
+
+```powershell
+.\.venv\Scripts\python.exe -m training.train_combined_mert_cv --models logistic,ridge,gaussian_nb,xgboost,lightgbm,mlp,temporal_cnn --folds 5 --epochs 20 --device cpu --output-dir training/combined_reproduced
+.\.venv\Scripts\python.exe -m training.train_combined_mert_cv --layers 6 --models temporal_cnn,bigru --folds 5 --epochs 20 --device cpu --output-dir training/bigru_layer6_reproduced
+.\.venv\Scripts\python.exe -m training.train_solo_instrument_cv --layer 6 --folds 5 --epochs 20 --device cpu --baseline-dir training/bigru_layer6_reproduced --output-dir training/solo_instrument_reproduced
+.\.venv\Scripts\python.exe -m training.measure_jsir_transfer --reference-dir training/bigru_layer6_reproduced --output-dir training/jsir_transfer_reproduced --test
+```
+
+The original combined 12-layer model grid was **interrupted after layer 7**; do not present its partial ranking as a completed 12-layer experiment. The JSIR transfer script requires the matching layer-6 combined run; consult [its detailed instructions](training/README_BIGRU.md) and [the combined-data guide](training/README_COMBINED_MERT.md) before rerunning the ablation. Training MJF and JSIR together raises pooled scores, but on the same MJF folds it does not improve the BiGRU and lowers the CNN's AP.
+
+## Verify saved results
+
+The main saved CNN achieves **0.7578 mean five-fold MJF AP** and **0.7288 exploratory test AP**. Its smoothed interval predictions reach **0.482 event F1 at temporal IoU >= 0.5** on the test tracks. The BiGRU reaches **0.7655 mean MJF CV AP**, a small difference relative to fold variation. The corresponding metrics and predictions are in `results/layer_cv_results/` and the documented `training/*_results/` directories.
+
+To inspect tracks and prediction errors locally, run `.\.venv\Scripts\python.exe -m jupyterlab` and open the [error analysis notebook](notebooks/analyse_erreurs_solos.ipynb). The commands above reproduce the corrected experiments without a cloud service.
+
+## Reproducibility limits
+
+- **MJF audio is restricted** and cannot be obtained from this Git repository alone. The committed feature and prediction tables permit score inspection without it, but retraining the twelve-layer models requires the omitted NPZ shards or authorized audio.
+- **JSIR audio and NPZ files are external**; follow its license and the 265-file subset used here. Do not silently treat the six unlabeled recordings as negative examples.
+- **Test results are exploratory.** The 15 MJF test tracks were consulted across experiments. New generalization claims need an untouched test set, ideally grouped by concert.
+- Neural and GPU results can vary slightly with hardware and dependency versions. Selection should be based on the same folds and metric, not on exact floating-point equality.
+- Re-extracted classical features can differ slightly from the committed CSV because source decoding and audio-library versions can vary. A one-track check matched all 482 window identifiers and 69 feature columns, with mean differences below 0.5% for representative energy, centroid and MFCC features.

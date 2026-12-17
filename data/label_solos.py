@@ -17,20 +17,24 @@ from data.dataset import create_window_labels
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
+ANNOTATIONS = DATA / "annotations"
+FEATURES = DATA / "features"
+LABELS = DATA / "labels"
 KEYS = ["track", "window_id", "start_time", "end_time"]
 
 
 def write_csv_atomic(frame: pd.DataFrame, path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix(".csv.tmp")
     frame.to_csv(temporary, index=False)
     temporary.replace(path)
 
 
 def main() -> None:
-    classical = pd.read_csv(DATA / "classical_features.csv")
-    mert = pd.read_csv(DATA / "mert_features.csv")
-    solos = pd.read_csv(DATA / "MJF_Solo_cleaned.csv")
-    no_solo = pd.read_csv(DATA / "no_solo_tracks.csv")
+    classical = pd.read_csv(FEATURES / "classical_features.csv")
+    mert = pd.read_csv(FEATURES / "mert_features.csv")
+    solos = pd.read_csv(ANNOTATIONS / "MJF_Solo_cleaned.csv")
+    no_solo = pd.read_csv(ANNOTATIONS / "no_solo_tracks.csv")
 
     for name, frame in (("classical", classical), ("MERT", mert)):
         if not set(KEYS).issubset(frame.columns):
@@ -78,13 +82,13 @@ def main() -> None:
     if combined["label"].isna().any():
         raise ValueError("Some windows have no solo label")
 
-    write_csv_atomic(labels, DATA / "solo_labels.csv")
-    write_csv_atomic(combined, DATA / "all_features.csv")
+    write_csv_atomic(labels, LABELS / "solo_labels.csv")
+    write_csv_atomic(combined, FEATURES / "all_features.csv")
 
     positives = int(labels["label"].sum())
     print(f"Labeled {len(labels)} windows: {positives} solo, {len(labels) - positives} non-solo")
     print(f"Verified no-solo tracks ({len(negative_tracks)}): {sorted(negative_tracks)}")
-    print(f"Saved {DATA / 'solo_labels.csv'} and {DATA / 'all_features.csv'}")
+    print(f"Saved {LABELS / 'solo_labels.csv'} and {FEATURES / 'all_features.csv'}")
 
 
 if __name__ == "__main__":
