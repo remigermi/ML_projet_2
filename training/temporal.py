@@ -6,6 +6,21 @@ import numpy as np
 import pandas as pd
 
 
+def contiguous_track_positions(metadata: pd.DataFrame) -> list[np.ndarray]:
+    """Return ordered track runs, breaking at missing window IDs when available."""
+    starts = metadata["start_time"].to_numpy()
+    ids = metadata["window_id"].to_numpy() if "window_id" in metadata else None
+    runs = []
+    for positions in metadata.groupby("track", sort=False).indices.values():
+        positions = np.asarray(positions, dtype=np.int64)
+        positions = positions[np.argsort(starts[positions], kind="stable")]
+        if ids is None:
+            runs.append(positions)
+        else:
+            runs.extend(np.split(positions, np.flatnonzero(np.diff(ids[positions]) != 1) + 1))
+    return runs
+
+
 def smooth_predictions(
     predictions: np.ndarray,
     metadata: pd.DataFrame,
@@ -27,11 +42,7 @@ def smooth_predictions(
     result = np.asarray(predictions, dtype=np.int8).copy()
     if not np.isin(result, (0, 1)).all():
         raise ValueError("Predictions must be binary")
-    starts = metadata["start_time"].to_numpy()
-
-    for positions in metadata.groupby("track", sort=False).indices.values():
-        positions = np.asarray(positions)
-        positions = positions[np.argsort(starts[positions], kind="stable")]
+    for positions in contiguous_track_positions(metadata):
         sequence = result[positions].copy()
 
         if max_gap_windows:

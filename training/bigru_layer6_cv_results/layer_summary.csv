@@ -1,0 +1,2 @@
+layer,model,parameter,mean_fold_average_precision,std_fold_average_precision,pooled_oof_average_precision
+6,bigru,,0.8567651921468666,0.06388930779025774,0.8456372752676258

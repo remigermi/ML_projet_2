@@ -24,17 +24,18 @@ from sklearn.metrics import average_precision_score
 from sklearn.model_selection import StratifiedGroupKFold
 from torch import nn
 from torch.nn import functional as F
-from torch.nn.utils.rnn import pad_sequence
+from torch.nn.utils.rnn import pack_padded_sequence, pad_packed_sequence, pad_sequence
 from torch.utils.data import DataLoader, TensorDataset
 
-from training.temporal import smooth_predictions
+from training.temporal import contiguous_track_positions, smooth_predictions
 from training.train_sklearn_cv import evaluation_metrics, preprocess_fold, split_development_test
 from training.train_sklearn_gpu import (
     KEYS, META, ROOT, choose_smoothing, choose_threshold, load_frame, parse_names,
 )
 
 
-MODEL_NAMES = ("mlp", "temporal_cnn")
+MODEL_NAMES = ("mlp", "temporal_cnn", "bigru")
+DEFAULT_MODEL_NAMES = ("mlp", "temporal_cnn")
 
 
 class WindowMLP(nn.Module):
@@ -65,11 +66,38 @@ class TemporalCNN(nn.Module):
         return self.layers(x.transpose(1, 2)).squeeze(1)
 
 
+class BidirectionalGRU(nn.Module):
+    def __init__(self, features: int) -> None:
+        super().__init__()
+        self.projection = nn.Sequential(
+            nn.Linear(features, 128), nn.LayerNorm(128), nn.ReLU(), nn.Dropout(0.3),
+        )
+        self.gru = nn.GRU(128, 64, batch_first=True, bidirectional=True)
+        self.head = nn.Sequential(nn.Dropout(0.3), nn.Linear(128, 1))
+
+    def encode(self, x: torch.Tensor, lengths: torch.Tensor | None = None) -> torch.Tensor:
+        projected = self.projection(x)
+        if lengths is None:
+            encoded, _ = self.gru(projected)
+        else:
+            packed = pack_padded_sequence(projected, lengths.cpu(), batch_first=True,
+                                          enforce_sorted=False)
+            encoded, _ = self.gru(packed)
+            encoded, _ = pad_packed_sequence(encoded, batch_first=True,
+                                             total_length=x.shape[1])
+        return encoded
+
+    def forward(self, x: torch.Tensor, lengths: torch.Tensor | None = None) -> torch.Tensor:
+        return self.head(self.encode(x, lengths)).squeeze(-1)
+
+
 def make_model(name: str, features: int) -> nn.Module:
     if name == "mlp":
         return WindowMLP(features)
     if name == "temporal_cnn":
         return TemporalCNN(features)
+    if name == "bigru":
+        return BidirectionalGRU(features)
     raise ValueError(name)
 
 
@@ -85,11 +113,8 @@ def load_model_artifact(path: Path, device: str = "cpu") -> dict:
 
 def track_sequences(x: np.ndarray, labels: np.ndarray, frame: pd.DataFrame):
     """Keep windows ordered within tracks and retain original row positions."""
-    starts = frame["start_time"].to_numpy()
     sequences = []
-    for positions in frame.groupby("track", sort=False).indices.values():
-        positions = np.asarray(positions, dtype=np.int64)
-        positions = positions[np.argsort(starts[positions], kind="stable")]
+    for positions in contiguous_track_positions(frame):
         sequences.append((positions, torch.from_numpy(x[positions]),
                           torch.from_numpy(labels[positions].astype(np.float32))))
     return sequences
@@ -137,12 +162,14 @@ def fit_model(name: str, x: np.ndarray, y: np.ndarray, frame: pd.DataFrame,
                                                           pos_weight=positive_weight)
             else:
                 features, labels, mask = (item.to(device) for item in batch)
-                logits = model(features)
+                logits = model(features, mask.sum(dim=1)) if name == "bigru" else model(features)
                 losses = F.binary_cross_entropy_with_logits(logits, labels,
                                                             pos_weight=positive_weight,
                                                             reduction="none")
                 loss = losses[mask].mean()
             loss.backward()
+            if name == "bigru":
+                nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
             optimizer.step()
     return model, time.perf_counter() - started
 
@@ -172,7 +199,7 @@ def main() -> None:
     parser.add_argument("--data", type=Path, default=ROOT / "data/all_features.csv")
     parser.add_argument("--split", type=Path, default=ROOT / "data/split.json")
     parser.add_argument("--output-dir", type=Path, default=ROOT / "training/neural_cv_results")
-    parser.add_argument("--models", default=",".join(MODEL_NAMES))
+    parser.add_argument("--models", default=",".join(DEFAULT_MODEL_NAMES))
     parser.add_argument("--folds", type=int, default=5)
     parser.add_argument("--epochs", type=int, default=20)
     parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
@@ -313,3 +340,6 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+    from training._report_hook import refresh_report_if_available
+
+    refresh_report_if_available()

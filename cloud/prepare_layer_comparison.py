@@ -30,6 +30,7 @@ def main() -> None:
         "feature/extract_mert_layers.py", "training/compare_mert_layers.py",
         "training/train_neural_cv.py", "training/train_sklearn_cv.py",
         "training/train_sklearn_gpu.py", "training/temporal.py",
+        "training/_report_hook.py",
         "data/solo_labels.csv", "data/split.json",
     ]
     files = [ROOT / name for name in relative]

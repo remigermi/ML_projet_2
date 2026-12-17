@@ -1,0 +1,136 @@
+{
+  "model": "solo_instrument_bigru",
+  "selected_layer": 6,
+  "cv_folds": 5,
+  "epochs": 20,
+  "instrument_weight": 0.5,
+  "device": "cpu",
+  "instrument_classes": {
+    "mjf": [
+      "guitare",
+      "saxophone",
+      "piano",
+      "autre"
+    ],
+    "jsir": [
+      "horn",
+      "piano",
+      "bass",
+      "guitar",
+      "other"
+    ]
+  },
+  "cv_mean_average_precision": 0.8497883800478675,
+  "cv_std_average_precision": 0.05455969080291047,
+  "cv_pooled_oof_average_precision": 0.8518943895613813,
+  "cv_instruments": {
+    "mjf": {
+      "annotated_solo_windows": 5652,
+      "evaluable_windows": 14801,
+      "conditional_accuracy": 0.8487261146496815,
+      "conditional_macro_f1": 0.8545214739927489,
+      "end_to_end_macro_f1": 0.6849809393742896
+    },
+    "jsir": {
+      "annotated_solo_windows": 15997,
+      "evaluable_windows": 27987,
+      "conditional_accuracy": 0.9376133024942177,
+      "conditional_macro_f1": 0.8718414352466686,
+      "end_to_end_macro_f1": 0.744231531430938
+    }
+  },
+  "cv_raw": {
+    "f1": 0.8128326308170477,
+    "precision": 0.7567985411876635,
+    "recall": 0.8778278462387346,
+    "confusion_matrix": [
+      [
+        15004,
+        6135
+      ],
+      [
+        2657,
+        19091
+      ]
+    ]
+  },
+  "cv_smoothed": {
+    "f1": 0.8136811002699658,
+    "precision": 0.7566317454042301,
+    "recall": 0.8800349457421373,
+    "confusion_matrix": [
+      [
+        14983,
+        6156
+      ],
+      [
+        2609,
+        19139
+      ]
+    ]
+  },
+  "test_average_precision": 0.8990720159176484,
+  "test_instruments": {
+    "mjf": {
+      "annotated_solo_windows": 805,
+      "evaluable_windows": 2553,
+      "conditional_accuracy": 0.8658385093167702,
+      "conditional_macro_f1": 0.8587908243706894,
+      "end_to_end_macro_f1": 0.6238141292569095
+    },
+    "jsir": {
+      "annotated_solo_windows": 3862,
+      "evaluable_windows": 6027,
+      "conditional_accuracy": 0.9010875194199897,
+      "conditional_macro_f1": 0.8409434757986505,
+      "end_to_end_macro_f1": 0.7467775035735661
+    }
+  },
+  "test_raw": {
+    "f1": 0.8368004687957808,
+    "precision": 0.7732851985559567,
+    "recall": 0.9116833368801873,
+    "confusion_matrix": [
+      [
+        2657,
+        1256
+      ],
+      [
+        415,
+        4284
+      ]
+    ]
+  },
+  "test_smoothed": {
+    "f1": 0.8367008296730112,
+    "precision": 0.7728092318788315,
+    "recall": 0.9121089593530538,
+    "confusion_matrix": [
+      [
+        2653,
+        1260
+      ],
+      [
+        413,
+        4286
+      ]
+    ]
+  },
+  "threshold": 0.17942510545253754,
+  "smoothing": {
+    "max_gap_windows": 2,
+    "min_run_windows": 3
+  },
+  "final_fit_seconds": 209.88,
+  "baseline_comparison": {
+    "baseline_cv_mean_average_precision": 0.8567651921468666,
+    "joint_minus_baseline_fold_ap": [
+      0.009673798210505513,
+      -0.010097707983305115,
+      -0.0002556756579145114,
+      -0.0190017439880098,
+      -0.015202731076271903
+    ],
+    "joint_minus_baseline_mean_ap": -0.006976812098999164
+  }
+}

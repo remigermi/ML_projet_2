@@ -16,6 +16,7 @@ FILES = (
     ROOT / "data/split.json",
     ROOT / "training/train_sklearn_gpu.py",
     ROOT / "training/temporal.py",
+    ROOT / "training/_report_hook.py",
 )
 
 

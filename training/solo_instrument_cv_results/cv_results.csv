@@ -1,0 +1,2 @@
+model,layer,mean_fold_average_precision,std_fold_average_precision
+solo_instrument_bigru,6,0.8497883800478675,0.05455969080291047

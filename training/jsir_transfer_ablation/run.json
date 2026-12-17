@@ -1,0 +1,9 @@
+{
+  "epochs": 20,
+  "device": "cpu",
+  "threads": 4,
+  "batch_tracks": 8,
+  "folds": 5,
+  "seed": 42,
+  "layer": 6
+}

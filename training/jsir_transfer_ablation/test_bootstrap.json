@@ -1,0 +1,10 @@
+{
+  "method": "track bootstrap",
+  "seed": 42,
+  "draws": 2000,
+  "tracks": 15,
+  "delta_ap_95_percent_interval": [
+    -0.10541534047662784,
+    0.17339745612377438
+  ]
+}

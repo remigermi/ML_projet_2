@@ -30,7 +30,8 @@ from training.train_sklearn_cv import evaluation_metrics, preprocess_fold, split
 from training.train_sklearn_gpu import KEYS, ROOT, choose_smoothing, choose_threshold, parse_names
 
 
-MODEL_NAMES = ("logistic", "mlp", "temporal_cnn")
+MODEL_NAMES = ("logistic", "mlp", "temporal_cnn", "bigru")
+DEFAULT_MODEL_NAMES = ("logistic", "mlp", "temporal_cnn")
 LAYERS = 12
 WIDTH = 1536
 
@@ -122,7 +123,7 @@ def main() -> None:
     parser.add_argument("--labels", type=Path, default=ROOT / "data/solo_labels.csv")
     parser.add_argument("--split", type=Path, default=ROOT / "data/split.json")
     parser.add_argument("--output-dir", type=Path, default=ROOT / "training/layer_cv_results")
-    parser.add_argument("--models", default=",".join(MODEL_NAMES))
+    parser.add_argument("--models", default=",".join(DEFAULT_MODEL_NAMES))
     parser.add_argument("--folds", type=int, default=5)
     parser.add_argument("--epochs", type=int, default=20)
     parser.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
@@ -189,20 +190,44 @@ def main() -> None:
             aps = np.empty((len(specs), len(folds)), dtype=np.float64)
             seconds = np.empty_like(aps)
             for fold_index, (train_rows, val_rows) in enumerate(folds):
-                train, validation, _, _ = preprocess_fold(matrix[train_rows], matrix[val_rows])
-                train = np.ascontiguousarray(train, dtype=np.float32)
-                validation = np.ascontiguousarray(validation, dtype=np.float32)
-                train_frame = development.iloc[train_rows].reset_index(drop=True)
-                val_frame = development.iloc[val_rows].reset_index(drop=True)
-                for index, (name, parameter) in enumerate(specs):
-                    _, values, duration = fit_and_predict(
-                        name, parameter, train, y_dev[train_rows], train_frame,
-                        validation, val_frame, args, device,
-                    )
-                    oof[index, val_rows] = values
-                    aps[index, fold_index] = average_precision_score(y_dev[val_rows], values)
-                    seconds[index, fold_index] = duration
-                print(f"Layer {layer}/12, fold {fold_index + 1}/{args.folds}", flush=True)
+                fold_cache = cache_dir / f"layer_{layer:02d}_fold_{fold_index + 1:02d}.npz"
+                if fold_cache.exists():
+                    with np.load(fold_cache, allow_pickle=False) as saved:
+                        if (json.loads(str(saved["signature"])) != json.loads(json.dumps(signature))
+                                or not np.array_equal(saved["rows"], val_rows)):
+                            raise ValueError(f"Stale fold cache: {fold_cache}")
+                        fold_scores = saved["scores"]
+                        fold_aps = saved["aps"]
+                        fold_seconds = saved["seconds"]
+                    if fold_scores.shape != (len(specs), len(val_rows)):
+                        raise ValueError(f"Invalid fold scores: {fold_cache}")
+                else:
+                    train, validation, _, _ = preprocess_fold(matrix[train_rows], matrix[val_rows])
+                    train = np.ascontiguousarray(train, dtype=np.float32)
+                    validation = np.ascontiguousarray(validation, dtype=np.float32)
+                    train_frame = development.iloc[train_rows].reset_index(drop=True)
+                    val_frame = development.iloc[val_rows].reset_index(drop=True)
+                    fold_scores = np.empty((len(specs), len(val_rows)), dtype=np.float32)
+                    fold_aps = np.empty(len(specs), dtype=np.float64)
+                    fold_seconds = np.empty(len(specs), dtype=np.float64)
+                    for index, (name, parameter) in enumerate(specs):
+                        _, values, duration = fit_and_predict(
+                            name, parameter, train, y_dev[train_rows], train_frame,
+                            validation, val_frame, args, device,
+                        )
+                        fold_scores[index] = values
+                        fold_aps[index] = average_precision_score(y_dev[val_rows], values)
+                        fold_seconds[index] = duration
+                    temporary_fold = fold_cache.with_suffix(".npz.tmp")
+                    with temporary_fold.open("wb") as file:
+                        np.savez_compressed(file, signature=json.dumps(signature), rows=val_rows,
+                                            scores=fold_scores, aps=fold_aps, seconds=fold_seconds)
+                    os.replace(temporary_fold, fold_cache)
+                oof[:, val_rows] = fold_scores
+                aps[:, fold_index] = fold_aps
+                seconds[:, fold_index] = fold_seconds
+                print(f"Layer {layer}/12, fold {fold_index + 1}/{args.folds}: "
+                      f"AP={fold_aps.max():.4f}", flush=True)
             if not np.isfinite(oof).all():
                 raise ValueError(f"Incomplete OOF scores for layer {layer}")
             temporary = cache.with_suffix(".npz.tmp")
@@ -292,3 +317,6 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+    from training._report_hook import refresh_report_if_available
+
+    refresh_report_if_available()

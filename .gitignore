@@ -20,6 +20,7 @@ data/features*.csv
 data/mert*.csv
 /data/mert_parts/
 /data/mert_layer_parts/
+/data/combined_mert/
 /data/data/mert_parts/
 /data/all_features.csv
 
@@ -28,6 +29,15 @@ data/mert*.csv
 results/
 *.joblib
 *.pkl
+
+# Caches et essais locaux d'entrainement
+/training/*_results/cache/
+/training/*_results/layer_cache/
+/training/*_results/*.log
+/training/jsir_transfer_ablation/cache/
+/training/*_smoke/
+/training/bigru_all_layers_cv_results/
+/report/figures/.manifest.json
 
 
 # Résultats

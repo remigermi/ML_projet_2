@@ -1,0 +1,83 @@
+{
+  "cv_folds": 5,
+  "epochs": 20,
+  "device": "cpu",
+  "development_tracks": 85,
+  "test_tracks": 15,
+  "development_windows": 14848,
+  "test_windows": 2585,
+  "selected_layer": 8,
+  "selected_model": "bigru",
+  "selected_parameter": null,
+  "selection_metric": "mean_fold_average_precision",
+  "cv_mean_average_precision": 0.7654708080910517,
+  "cv_std_average_precision": 0.09035585819215748,
+  "cv_pooled_oof_average_precision": 0.7469458626492157,
+  "threshold": 0.21674518287181854,
+  "smoothing": {
+    "max_gap_windows": 2,
+    "min_run_windows": 2
+  },
+  "cv_raw": {
+    "f1": 0.734074494847034,
+    "precision": 0.6828200483091788,
+    "recall": 0.7936480084225302,
+    "confusion_matrix": [
+      [
+        7048,
+        2101
+      ],
+      [
+        1176,
+        4523
+      ]
+    ]
+  },
+  "cv_smoothed": {
+    "f1": 0.7341241023158235,
+    "precision": 0.6795637884672842,
+    "recall": 0.7982102123179505,
+    "confusion_matrix": [
+      [
+        7004,
+        2145
+      ],
+      [
+        1150,
+        4549
+      ]
+    ]
+  },
+  "test_average_precision": 0.6189408117034169,
+  "test_raw": {
+    "f1": 0.6826347305389222,
+    "precision": 0.5554722638680659,
+    "recall": 0.8853046594982079,
+    "confusion_matrix": [
+      [
+        1155,
+        593
+      ],
+      [
+        96,
+        741
+      ]
+    ]
+  },
+  "test_smoothed": {
+    "f1": 0.6810860561435803,
+    "precision": 0.5538922155688623,
+    "recall": 0.8841099163679809,
+    "confusion_matrix": [
+      [
+        1152,
+        596
+      ],
+      [
+        97,
+        740
+      ]
+    ]
+  },
+  "final_fit_seconds": 85.68
+}
